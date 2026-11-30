@@ -221,3 +221,14 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+
+# Environment variables
+.env.*
+!.env.example
+
+# IDE settings
+.vscode/
+
+# Additional Python test artifacts
+.pytest_cache/
