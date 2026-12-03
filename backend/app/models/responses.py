@@ -7,3 +7,9 @@ class RootResponse(BaseModel):
 class HealthResponse(BaseModel):
     status: str
     service: str
+
+class DocumentUploadResponse(BaseModel):
+    filename: str
+    content_type: str | None
+    size_bytes: int
+    message: str
