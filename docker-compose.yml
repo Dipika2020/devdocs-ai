@@ -1,0 +1,22 @@
+
+services:
+  db:
+    image: pgvector/pgvector:pg17
+    container_name: devdocs-ai-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: devdocs_ai
+      POSTGRES_USER: devdocs_user
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U devdocs_user -d devdocs_ai"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  postgres_data:

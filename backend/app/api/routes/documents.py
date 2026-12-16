@@ -65,8 +65,8 @@ async def upload_document(file: UploadFile = File(...)):
     )
 
     document_id, storage_path = save_uploaded_file(
-    contents,
-    filename
+        contents,
+        filename
     )
 
     return DocumentUploadResponse(
