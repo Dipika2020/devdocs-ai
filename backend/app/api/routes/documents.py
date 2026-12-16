@@ -1,4 +1,5 @@
 from fastapi import APIRouter, File, HTTPException, UploadFile
+from backend.app.services.storage import save_uploaded_file
 
 from backend.app.models.responses import DocumentUploadResponse
 
@@ -63,7 +64,13 @@ async def upload_document(file: UploadFile = File(...)):
         len(page["text"]) for page in extracted_pages
     )
 
+    document_id, storage_path = save_uploaded_file(
+    contents,
+    filename
+    )
+
     return DocumentUploadResponse(
+        document_id=document_id,
         filename=filename,
         content_type=file.content_type,
         size_bytes=len(contents),

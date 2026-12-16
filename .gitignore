@@ -232,3 +232,7 @@ __marimo__/
 
 # Additional Python test artifacts
 .pytest_cache/
+
+# Uploaded documents - do not commit user files
+storage/uploads/*
+!storage/uploads/.gitkeep
