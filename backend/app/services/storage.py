@@ -43,3 +43,17 @@ def save_uploaded_file(
     )
 
     return document_id, storage_path
+
+def delete_uploaded_file(storage_path: str) -> None:
+    """
+    Delete an uploaded file if its database operation fails.
+    Only files inside the configured upload directory can be deleted.
+    """
+
+    upload_directory = UPLOAD_DIRECTORY.resolve()
+    file_path = (PROJECT_ROOT / storage_path).resolve()
+
+    if file_path.parent != upload_directory:
+        raise ValueError("Invalid upload path.")
+
+    file_path.unlink(missing_ok=True)

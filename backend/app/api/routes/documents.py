@@ -1,12 +1,25 @@
-from fastapi import APIRouter, File, HTTPException, UploadFile
-from backend.app.services.storage import save_uploaded_file
 
+import logging
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.orm import Session
+
+from backend.app.database.connection import get_db
+from backend.app.database.models import Document
 from backend.app.models.responses import DocumentUploadResponse
-
 from backend.app.services.ingestion import (
     extract_document,
     DocumentExtractionError
 )
+from backend.app.services.storage import (
+    save_uploaded_file,
+    delete_uploaded_file
+)
+
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(
     prefix="/api/v1/documents",
@@ -18,8 +31,10 @@ MAX_FILE_SIZE = 10 * 1024 * 1024  # 10 MB
 
 
 @router.post("/upload", response_model=DocumentUploadResponse)
-async def upload_document(file: UploadFile = File(...)):
-
+async def upload_document(
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db)
+):
     filename = file.filename or ""
     file_extension = filename.lower().rsplit(".", 1)
 
@@ -69,6 +84,36 @@ async def upload_document(file: UploadFile = File(...)):
         filename
     )
 
+    document = Document(
+        id=UUID(document_id),
+        filename=filename,
+        content_type=file.content_type,
+        size_bytes=len(contents),
+        storage_path=storage_path
+    )
+
+    try:
+        db.add(document)
+        db.commit()
+
+    except SQLAlchemyError as error:
+        db.rollback()
+
+        try:
+            delete_uploaded_file(storage_path)
+        except (OSError, ValueError):
+            logger.exception(
+                "Failed to clean up uploaded file: %s",
+                storage_path
+            )
+
+        logger.exception("Failed to save document metadata.")
+
+        raise HTTPException(
+            status_code=500,
+            detail="Document metadata could not be saved."
+        ) from error
+
     return DocumentUploadResponse(
         document_id=document_id,
         filename=filename,
@@ -77,6 +122,7 @@ async def upload_document(file: UploadFile = File(...)):
         message=(
             f"Document uploaded and text extracted successfully. "
             f"Extracted {len(extracted_pages)} page(s) "
-            f"with {total_characters} characters."
+            f"with {total_characters} characters. "
+            f"Document metadata saved to PostgreSQL."
         )
     )
