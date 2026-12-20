@@ -1,5 +1,5 @@
 from backend.app.database.connection import Base, engine
-from backend.app.database.models import Document
+from backend.app.database.models import Document, DocumentChunkRecord
 
 def create_tables() -> None:
     """
