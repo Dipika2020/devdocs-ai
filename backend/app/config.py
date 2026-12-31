@@ -20,6 +20,11 @@ class Settings(BaseSettings):
     postgres_port: int = 5433
     postgres_db: str = "devdocs_ai"
 
+    # Local Ollama configuration
+    ollama_base_url: str = "http://localhost:11434"
+    embedding_model: str = "nomic-embed-text:v1.5"
+    embedding_dimensions: int = 768
+
     model_config = SettingsConfigDict(
         env_file=PROJECT_ROOT / ".env",
         env_file_encoding="utf-8",
