@@ -7,7 +7,9 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from backend.app.database.connection import get_db
-from backend.app.database.models import Document
+from backend.app.database.models import Document, DocumentChunkRecord
+from backend.app.services.chunking import chunk_document
+
 from backend.app.models.responses import DocumentUploadResponse
 from backend.app.services.ingestion import (
     extract_document,
@@ -79,6 +81,13 @@ async def upload_document(
         len(page["text"]) for page in extracted_pages
     )
 
+    chunks = chunk_document(extracted_pages)
+    logger.info(
+        "Generated %s chunks for document: %s",
+        len(chunks),
+        filename
+    )
+
     document_id, storage_path = save_uploaded_file(
         contents,
         filename
@@ -92,9 +101,26 @@ async def upload_document(
         storage_path=storage_path
     )
 
+    chunk_records = [
+        DocumentChunkRecord(
+            document_id=UUID(document_id),
+            chunk_index=chunk["chunk_index"],
+            page_number=chunk["page_number"],
+            content=chunk["text"]
+        )
+        for chunk in chunks
+    ]
+
     try:
         db.add(document)
+        db.add_all(chunk_records)
         db.commit()
+
+        logger.info(
+            "Saved document '%s' and %s chunks to PostgreSQL.",
+            filename,
+            len(chunk_records)
+        )
 
     except SQLAlchemyError as error:
         db.rollback()
@@ -107,11 +133,13 @@ async def upload_document(
                 storage_path
             )
 
-        logger.exception("Failed to save document metadata.")
+        logger.exception(
+            "Failed to save document and its chunks."
+        )
 
         raise HTTPException(
             status_code=500,
-            detail="Document metadata could not be saved."
+            detail="Document and its chunks could not be saved."
         ) from error
 
     return DocumentUploadResponse(
@@ -123,6 +151,6 @@ async def upload_document(
             f"Document uploaded and text extracted successfully. "
             f"Extracted {len(extracted_pages)} page(s) "
             f"with {total_characters} characters. "
-            f"Document metadata saved to PostgreSQL."
+            f"Saved {len(chunk_records)} text chunks to PostgreSQL."
         )
     )
